@@ -430,7 +430,7 @@ def main_menu_kb(show_admin: bool = False):
         rows,
         resize_keyboard=True,
         is_persistent=True,
-        input_field_placeholder="اخوك مصطفي بيقولك دوس علي اي زرار تحت",
+        input_field_placeholder="اكتب أو اختار من القائمة تحت...",
     )
 
 
@@ -1955,9 +1955,9 @@ async def on_text(update, context):
         if DEVELOPER_URL:
             contact_text = f"📩 للتواصل مع المطور اضغط هنا:\n{DEVELOPER_URL}"
         else:
+            log.warning("DEVELOPER_TELEGRAM_USERNAME is not set; the contact button shows phone/WhatsApp only.")
             contact_text = (
-                "📩 بيانات التواصل على تيليجرام لسه مش متضبطة.\n"
-                "أضف اسم المستخدم بتاعك في DEVELOPER_TELEGRAM_USERNAME داخل .env.\n"
+                "📩 للتواصل مع المطور:\n"
                 f"📞 الهاتف: {CONTACT_PHONE}\n💬 واتساب: {WHATSAPP}"
             )
         return await update.message.reply_text(
