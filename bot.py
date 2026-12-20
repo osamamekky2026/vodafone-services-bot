@@ -33,14 +33,28 @@ from urllib.parse import parse_qs, urlparse
 import hashlib
 import re
 import html
-# ==================== تسجيل الدخول الكانوني (من سكريبت plus) ====================
-# كل دوال الدخول في الملف بتمشي من هنا: نفس الطلب بالحرف اللي في سكريبت plus_login.
-VF_TOKEN_URL = "https://mobile.vodafone.com.eg/auth/realms/vf-realm/protocol/openid-connect/token"
-VF_CLIENT_ID = "ana-vodafone-app"
-VF_CLIENT_SECRET = "95fd95fb-7489-4958-8ae6-d31a525cd20a"
+# ==================== طبقة تسجيل الدخول الموحدة (فودافون) ====================
+# كل دوال الدخول في الملف بتمشي من هنا. نفس الـ endpoint اللي التطبيق بيستخدمه،
+# مع نفس هيدرات التطبيق. مفيش أي حاجة بتخفي الترافيك غير الهيدرات دي.
+AUTH_URL = "https://mobile.vodafone.com.eg/auth/realms/vf-realm/protocol/openid-connect/token"
+
+AUTH_CLIENTS = {
+    "ana": ("ana-vodafone-app", "95fd95fb-7489-4958-8ae6-d31a525cd20a"),
+    "anavf": ("AnaVF", "dca0pbLUWXVhXR266Gw1iT5rqwvvJQoN"),
+}
+
+AUTH_PROFILES = {
+    "oppo": {"os": "15", "device": "OPPO CPH2565", "version": "2026.4.1", "build": "1139"},
+    "latest": {"os": "16", "device": "INFINIX Infinix X6879", "version": "2026.9.2", "build": "1214"},
+}
+
+# الترتيب: ana/oppo، بعدها ana/latest، بعدها anavf/oppo
+AUTH_CHAIN = (("ana", "oppo"), ("ana", "latest"), ("anavf", "oppo"))
 
 _vf_raw_post = requests.post
 _vf_raw_session_post = requests.Session.post
+_vf_login_lock = threading.Lock()
+_vf_last_attempt_at = 0.0
 
 
 class VodafoneTokenResponse:
@@ -64,27 +78,107 @@ class VodafoneTokenResponse:
             raise requests.exceptions.HTTPError(f"{self.status_code} Error")
 
 
-def canonical_vodafone_login(number, password, timeout=30):
-    """تسجيل الدخول الوحيد المعتمد - نفس طلب plus_login بالحرف."""
-    data = {
-        "grant_type": "password",
-        "username": number,
-        "password": password,
-        "client_secret": VF_CLIENT_SECRET,
-        "client_id": VF_CLIENT_ID,
-    }
-    headers = {
-        "User-Agent": "okhttp/4.12.0",
+def _auth_headers(profile):
+    return {
         "Accept": "application/json, text/plain, */*",
+        "Connection": "keep-alive",
+        "silentLogin": "true",
+        "x-agent-operatingsystem": profile["os"],
+        "clientId": "AnaVodafoneAndroid",
+        "Accept-Language": "ar",
+        "x-agent-device": profile["device"],
+        "x-agent-version": profile["version"],
+        "x-agent-build": profile["build"],
+        "digitalId": "".join(random.choices(string.ascii_uppercase + string.digits, k=13)),
+        "device-id": "".join(random.choices("0123456789abcdef", k=16)),
+        "User-Agent": "okhttp/4.12.0",
     }
+
+
+def _classify_auth_response(response):
+    """ok / bad_credentials / retry"""
+    payload = None
     try:
-        response = _vf_raw_post(VF_TOKEN_URL, data=data, headers=headers, timeout=timeout)
-        if response.status_code == 200:
-            token_data = response.json()
-            return {"success": True, "token": token_data.get("access_token"), "status_code": 200}
-        return {"success": False, "message": "الرقم أو كلمة المرور غير صحيحة", "status_code": response.status_code}
-    except Exception as e:
-        return {"success": False, "message": f"خطأ: {str(e)}", "status_code": None}
+        payload = response.json()
+    except Exception:
+        payload = None
+    if getattr(response, "status_code", None) == 200 and isinstance(payload, dict) and payload.get("access_token"):
+        return "ok", payload.get("access_token")
+    error_code = ""
+    error_text = ""
+    if isinstance(payload, dict):
+        error_code = str(payload.get("error") or "")
+        error_text = str(payload.get("error_description") or payload.get("message") or "")
+    if not error_text:
+        try:
+            error_text = str(response.text or "")
+        except Exception:
+            error_text = ""
+    low = (error_code + " " + error_text).lower()
+    if getattr(response, "status_code", None) == 401 or "invalid_grant" in low or "invalid user credentials" in low:
+        return "bad_credentials", None
+    return "retry", None
+
+
+def _pace_auth_attempt():
+    """فاصل عشوائي بين المحاولات، وأقصى انتظار 6 ثواني."""
+    global _vf_last_attempt_at
+    gap = random.uniform(0.4, 1.5)
+    wait = min(max(0.0, gap - (time.time() - _vf_last_attempt_at)), 6.0)
+    if wait > 0:
+        time.sleep(wait)
+    _vf_last_attempt_at = time.time()
+
+
+def vodafone_login(phone, password, timeout=30):
+    """يرجع (token, reason). token=None مع سبب عربي واضح."""
+    reason = "مشكلة في الاتصال بسيرفر فودافون، جرّب تاني."
+    with _vf_login_lock:
+        for client_key, profile_key in AUTH_CHAIN:
+            client_id, client_secret = AUTH_CLIENTS[client_key]
+            headers = _auth_headers(AUTH_PROFILES[profile_key])
+            data = {
+                "grant_type": "password",
+                "username": phone,
+                "password": password,
+                "client_secret": client_secret,
+                "client_id": client_id,
+            }
+            _pace_auth_attempt()
+            try:
+                response = _vf_raw_post(AUTH_URL, data=data, headers=headers, timeout=timeout)
+            except Exception as exc:
+                reason = f"مشكلة في الاتصال بسيرفر فودافون: {exc}"
+                continue
+            status, token = _classify_auth_response(response)
+            if status == "ok":
+                return token, None
+            if status == "bad_credentials":
+                return None, "الرقم أو كلمة المرور غير صحيحة"
+            if getattr(response, "status_code", None) == 429:
+                retry_after = None
+                try:
+                    retry_after = response.headers.get("Retry-After")
+                except Exception:
+                    retry_after = None
+                try:
+                    delay = min(float(retry_after), 8.0) if retry_after else 0.0
+                except Exception:
+                    delay = 0.0
+                if delay > 0:
+                    time.sleep(delay)
+            reason = f"سيرفر فودافون مش مستجيب دلوقتي (كود {getattr(response, 'status_code', '?')})، جرّب بعد شوية."
+            time.sleep(min(random.uniform(0.8, 2.2), 6.0))
+            _vf_last_attempt_at = time.time()
+    return None, reason
+
+
+def canonical_vodafone_login(number, password, timeout=30):
+    """الشكل القديم اللي باقي الكود بيتوقعه: dict فيه success/token أو success/message."""
+    token, reason = vodafone_login(number, password, timeout=timeout)
+    if token:
+        return {"success": True, "token": token}
+    return {"success": False, "message": reason or "فشل تسجيل الدخول"}
 
 
 def _vf_canonical_token_response(data, timeout=30):
@@ -96,7 +190,7 @@ def _vf_canonical_token_response(data, timeout=30):
     if result["success"]:
         return VodafoneTokenResponse(200, {"access_token": result["token"], "token_type": "Bearer", "expires_in": 3600})
     return VodafoneTokenResponse(
-        result.get("status_code") or 401,
+        401,
         {"error": "invalid_grant", "error_description": result.get("message", "")},
         result.get("message", ""),
     )
