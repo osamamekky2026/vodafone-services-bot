@@ -2549,6 +2549,7 @@ def create_main_menu_keyboard_with_fixed_discount(user_id):
         types.InlineKeyboardButton("🟢 تسجيل دخول جديد", callback_data='new_login'),
         # ✅ الأزرار الجديدة
         types.InlineKeyboardButton("⚪ خدمة العملاء", callback_data='customer_service_chat'),
+        types.InlineKeyboardButton("🟣 خدمات إضافية", callback_data='ext_services'),
         types.InlineKeyboardButton("🟢 تحويل 14 قرش اجباري 📞", callback_data='14qirsh_mandatory_menu'),
     ]
     
@@ -3279,6 +3280,7 @@ def create_main_menu_keyboard_with_subscription(user_id):
         types.InlineKeyboardButton("🟢 تسجيل دخول جديد", callback_data='new_login'),
         # ✅ الأزرار الجديدة
         types.InlineKeyboardButton("⚪ خدمة العملاء", callback_data='customer_service_chat'),
+        types.InlineKeyboardButton("🟣 خدمات إضافية", callback_data='ext_services'),
         types.InlineKeyboardButton("🟢 تحويل 14 قرش اجباري 📞", callback_data='14qirsh_mandatory_menu'),
     ]
     
@@ -3920,37 +3922,49 @@ def add_family_member(access_token, owner_number, member_number, quota_value):
         return False, f"❌ خطأ في الاتصال: {str(e)}"
 
 def accept_invitation(member_token, owner_number, member_number):
-    """قبول دعوة العضوية"""
-    url = "https://web.vodafone.com.eg/services/dxl/cg/customerGroupAPI/customerGroup"
-    
+    """قبول دعوة العضوية - نسخة محدثة (خدمات بشار): endpoint الموبايل + حالة العضو الموجود."""
+    url = "https://mobile.vodafone.com.eg/services/dxl/cg/customerGroupAPI/customerGroup"
+    token_value = str(member_token or "")
+    if not token_value.lower().startswith("bearer"):
+        token_value = "Bearer " + token_value.strip()
     headers = {
-        "Authorization": f"Bearer {member_token}",
+        "api-host": "ProductOrderingManagement",
+        "useCase": "MIProfile",
+        "Authorization": token_value,
+        "api-version": "v2",
+        "x-agent-operatingsystem": "11",
+        "clientId": "AnaVodafoneAndroid",
+        "x-agent-device": "Samsung_Galaxy_A52",
+        "x-agent-version": "2024.7.1",
+        "x-agent-build": "600",
         "msisdn": member_number,
         "Accept": "application/json",
+        "Accept-Language": "ar",
         "Content-Type": "application/json; charset=UTF-8",
-        "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36",
-        "Origin": "https://web.vodafone.com.eg",
-        "Referer": "https://web.vodafone.com.eg/spa/familySharing",
-        "clientId": "WebsiteConsumer"
+        "Host": "mobile.vodafone.com.eg",
+        "Connection": "Keep-Alive",
+        "Accept-Encoding": "gzip",
+        "User-Agent": "okhttp/4.11.0",
     }
-    
     payload = {
         "category": [{"listHierarchyId": "TemplateID", "value": "47"}],
         "name": "FlexFamily",
         "parts": {
             "member": [
                 {"id": [{"schemeName": "MSISDN", "value": owner_number}], "type": "Owner"},
-                {"id": [{"schemeName": "MSISDN", "value": member_number}], "type": "Member"}
+                {"id": [{"schemeName": "MSISDN", "value": member_number}], "type": "Member"},
             ]
         },
-        "type": "AcceptInvitation"
+        "type": "AcceptInvitation",
     }
-    
     try:
         response = requests.patch(url, headers=headers, json=payload, timeout=30)
-        if response.status_code in [200, 201]:
+        body = str(response.text or "")
+        if body.strip() in ("{}", "201", "200") or response.status_code in (200, 201):
             return True, "✅ تم قبول الدعوة بنجاح"
-        return False, f"❌ فشل قبول الدعوة: {response.status_code}"
+        if "Customer not eligible-Family member" in body:
+            return True, "✅ الرقم موجود بالفعل في عائلة"
+        return False, f"❌ خطأ في قبول الدعوة: {body[:100]}"
     except Exception as e:
         return False, f"❌ خطأ في الاتصال: {str(e)}"
 
@@ -16250,7 +16264,13 @@ def handle_all_messages(message):
         handle_fixed_discount_phone_input(message)
     
     elif state == 'fixed_discount_waiting_password':
-        handle_fixed_discount_password_input(message)        
+        handle_fixed_discount_password_input(message)
+
+    elif state == 'ext_waiting_lookup_number':
+        handle_ext_truecaller_input(message)
+
+    elif state == 'ext_waiting_national_id':
+        handle_ext_suspend_input(message)        
     
     # حالات البث الجماعي
     elif state == 'admin_waiting_broadcast_all':
@@ -19621,6 +19641,18 @@ def handle_callback_query(call):
             bot.answer_callback_query(call.id, text="💬 اكتب رسالتك مباشرة في المحادثة", show_alert=False)
         elif call.data == '14qirsh_mandatory_menu':
             handle_14qirsh_mandatory_menu(call)
+        elif call.data == 'ext_services':
+            handle_ext_services_menu(call)
+        elif call.data == 'ext_truecaller':
+            handle_ext_truecaller(call)
+        elif call.data == 'ext_cash_check':
+            handle_ext_cash_check(call)
+        elif call.data == 'ext_suspend_line':
+            handle_ext_suspend_line(call)
+        elif call.data == 'ext_next_month':
+            handle_ext_next_month(call)
+        elif call.data == 'ext_next_month_activate':
+            handle_ext_next_month_activate(call)
     
         elif call.data == 'package_notes_old':
             handle_package_notes_old(call)
@@ -27658,6 +27690,389 @@ def handle_persistent_menu_button(message):
         print(f"خطأ في فتح القائمة: {e}")
 
 # ==================== تشغيل البوت مع إعادة المحاولة (مُحسّن للاستضافة) ====================
+
+# ==================== خدمات إضافية جديدة (تعريف المتصل / المحفظة / تعليق الخط / الشهر الثاني) ====================
+def _ext_device_id():
+    return "".join(random.choices("0123456789abcdef", k=16))
+
+
+def _ext_headers(phone, token, **extra):
+    headers = {
+        "User-Agent": "okhttp/4.12.0",
+        "Accept": "application/json",
+        "Accept-Encoding": "gzip",
+        "Authorization": "Bearer " + str(token).replace("Bearer ", "").strip(),
+        "api-version": "v2",
+        "clientId": "AnaVodafoneAndroid",
+        "x-agent-operatingsystem": "15",
+        "x-agent-device": "Samsung SM-S918B",
+        "x-agent-version": "2025.12.2",
+        "x-agent-build": "1080",
+        "device-id": _ext_device_id(),
+        "msisdn": phone,
+        "Accept-Language": "ar",
+    }
+    headers.update(extra)
+    return headers
+
+
+def _ext_session(user_id):
+    """توكن من طبقة الدخول الموحدة فقط."""
+    info = user_data.get(user_id, {})
+    phone = info.get("phone", "")
+    password = info.get("password", "")
+    if not phone or not password:
+        return None, None, "⚠️ يرجى تسجيل الدخول أولاً."
+    token = get_fresh_token_2025(phone, password)
+    if not token:
+        return None, None, "❌ تعذر تسجيل الدخول لسيرفر فودافون دلوقتي. جرّب تاني بعد شوية."
+    return token, phone, None
+
+
+def ext_truecaller_lookup(number):
+    clean = re.sub(r"\D", "", str(number or ""))
+    if clean.startswith("20"):
+        clean = "0" + clean[2:]
+    if len(clean) == 10 and clean.startswith("1"):
+        clean = "0" + clean
+    if not re.fullmatch(r"01[0125]\d{8}", clean):
+        return None, "رقم مصري غير صحيح."
+    lines = []
+    myp = os.getenv("CALLAPP_MYP", "").strip()
+    tk = os.getenv("CALLAPP_TK", "").strip()
+    cvc = os.getenv("CALLAPP_CVC", "").strip()
+    if myp and tk and cvc:
+        try:
+            r = requests.get(
+                "https://s.callapp.com/callapp-server/csrch",
+                params={"cpn": "+2" + clean, "myp": myp, "ibs": "0", "cid": "0", "tk": tk, "cvc": cvc},
+                headers={"User-Agent": "Mozilla/5.0 (Linux; Android 12)", "Accept-Encoding": "gzip"},
+                timeout=10,
+            )
+            if r.status_code == 200:
+                lines.append("CallApp: " + str(r.json().get("name", "غير متاح")))
+        except Exception:
+            pass
+    else:
+        lines.append("CallApp: غير مضبوط (محتاج مفاتيح CallApp في إعدادات البوت)")
+    try:
+        r = requests.get(
+            "https://api.eyecon-app.com/app/getnames.jsp",
+            params={
+                "cli": "2" + clean, "lang": "en", "is_callerid": "true", "is_ic": "true",
+                "cv": "vc_538_vn_4.0.538_a", "requestApi": "URLconnection",
+                "source": "SocialIdOptionSelectorDialog", "is_search": "true",
+            },
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; x64)", "Accept": "application/json"},
+            timeout=10,
+        )
+        if r.status_code == 200 and isinstance(r.json(), list):
+            names = [str(x.get("name")) for x in r.json()[:3] if isinstance(x, dict) and x.get("name")]
+            lines.append("Eyecon: " + (", ".join(names) if names else "غير متاح"))
+        else:
+            lines.append("Eyecon: غير متاح")
+    except Exception:
+        lines.append("Eyecon: تعذر الاتصال")
+    return "\n".join(lines), None
+
+
+def ext_cash_check(phone, token, target_number):
+    """فحص محفظة رقم الحساب نفسه فقط."""
+    clean_account = re.sub(r"\D", "", str(phone or ""))
+    clean_target = re.sub(r"\D", "", str(target_number or ""))
+    if clean_account.startswith("20") and len(clean_account) == 12:
+        clean_account = "0" + clean_account[2:]
+    if clean_target.startswith("20") and len(clean_target) == 12:
+        clean_target = "0" + clean_target[2:]
+    if clean_target != clean_account:
+        return None, "لأمان الحسابات، فحص Vodafone Cash متاح لرقم جلسة فودافون المسجل فقط."
+    url = "https://mobile.vodafone.com.eg/services/dxl/paymentmng/payment"
+    params = {
+        "payer.id": clean_account,
+        "$.paymentMethod.relatedParty.id": clean_account,
+        "$.amount.value": "1",
+        "$.account.type": "Vodafone Consumer",
+        "@type": "CashMandate",
+    }
+    headers = {
+        "User-Agent": "okhttp/4.12.0", "Connection": "close", "Accept": "application/json",
+        "Accept-Encoding": "gzip", "device-id": _ext_device_id(), "Content-Type": "application/json",
+        "api-version": "v2", "msisdn": clean_account,
+        "Authorization": "Bearer " + str(token).replace("Bearer ", "").strip(),
+        "Accept-Language": "ar", "clientId": "AnaVodafoneAndroid",
+    }
+    try:
+        response = requests.get(url, params=params, headers=headers, timeout=20)
+        if response.status_code != 200:
+            return None, f"خدمة Vodafone Cash لم تقبل الاستعلام (HTTP {response.status_code}). هذا لا يثبت عدم وجود محفظة."
+        data = response.json()
+        entries = data if isinstance(data, list) else [data]
+        for item in entries:
+            if not isinstance(item, dict):
+                continue
+            related_party = (item.get("paymentMethod") or {}).get("relatedParty") or {}
+            if related_party.get("name"):
+                return True, None
+        return None, "لم ترجع الخدمة معلومة مؤكدة عن المحفظة؛ لا يمكن اعتبار ذلك دليلاً على عدم وجودها."
+    except requests.RequestException as exc:
+        return None, f"تعذر الاتصال بخدمة Vodafone Cash: {exc}"
+    except (ValueError, TypeError) as exc:
+        return None, f"استجابة Vodafone Cash غير مفهومة: {exc}"
+
+
+def ext_suspend_line(phone, token, national_id):
+    """طلب تعليق الخط."""
+    if not re.fullmatch(r"\d{14}", str(national_id or "")):
+        return False, "الرقم القومي يجب أن يتكون من 14 رقمًا."
+    url = "https://mobile.vodafone.com.eg/services/dxl/pom/productOrder"
+    payload = {
+        "@type": "LineSuspension",
+        "channel": {"name": "WEBSITE"},
+        "orderItem": [{
+            "action": "add",
+            "product": {
+                "characteristic": [
+                    {"name": "WorkflowName", "value": "GSMAdjustStatus"},
+                    {"name": "nationalId", "value": national_id},
+                    {"name": "LangId", "value": "ar"},
+                ],
+                "relatedParty": [{"name": "MSISDN", "id": phone, "role": "Subscriber"}],
+            },
+        }],
+    }
+    headers = {
+        "User-Agent": "okhttp/4.11.0", "Connection": "Keep-Alive", "Accept": "application/json",
+        "Authorization": "Bearer " + str(token).replace("Bearer ", "").strip(), "api-version": "v2",
+        "x-agent-operatingsystem": "12", "clientId": "AnaVodafoneAndroid", "x-agent-device": "Samsung SM-M315F",
+        "x-agent-version": "2024.3.3", "x-agent-build": "593", "msisdn": phone,
+        "Accept-Language": "ar", "Content-Type": "application/json; charset=UTF-8",
+        "Host": "mobile.vodafone.com.eg",
+    }
+    try:
+        response = requests.post(url, headers=headers, json=payload, timeout=30)
+        if response.status_code in (200, 201, 202):
+            return True, f"تم إرسال طلب تعليق الخط (HTTP {response.status_code})."
+        try:
+            data = response.json()
+        except ValueError:
+            data = {}
+        reason = data.get("reason", response.text[:180]) if isinstance(data, dict) else response.text[:180]
+        return False, f"HTTP {response.status_code}: {reason}"
+    except requests.RequestException as exc:
+        return False, f"تعذر الاتصال أثناء إيقاف الخط: {exc}"
+
+
+def ext_next_month_offer(phone, token):
+    """قراءة عرض MI للشهر الثاني."""
+    url = "https://mobile.vodafone.com.eg/services/dxl/pim/product"
+    params = {"relatedParty.id": phone, "@type": "AllInOne", "relatedParty.name": "SubscriptionManagement"}
+    headers = _ext_headers(
+        phone, token,
+        **{
+            "Connection": "Keep-Alive", "api-host": "ProductInventoryManagementHost", "useCase": "AllInOne",
+            "device-id": "060372c24b51d07a", "x-agent-operatingsystem": "15", "x-agent-device": "Realme RMX3871",
+            "x-agent-version": "2026.2.3", "x-agent-build": "1117", "Content-Type": "application/json",
+        },
+    )
+    try:
+        response = requests.get(url, params=params, headers=headers, timeout=30)
+        if response.status_code != 200:
+            return None, f"HTTP {response.status_code}: {response.text[:160]}"
+        data = response.json()
+        if isinstance(data, dict):
+            data = [data]
+        for item in data if isinstance(data, list) else []:
+            if not isinstance(item, dict):
+                continue
+            item_id = str(item.get("id", ""))
+            if item_id != "MI_XC_CMBO_FlexActive_400" and not (item.get("@type") == "MI" and "MI_" in item_id):
+                continue
+            enc = (item.get("productOffering") or {}).get("encProductId")
+            price = {}
+            for price_item in item.get("productPrice") or []:
+                if price_item.get("id") == "OPT-IN":
+                    for char in price_item.get("priceCharacteristic") or []:
+                        if char.get("name") in ("amountToPay", "discount", "bundleFees"):
+                            price[char["name"]] = char.get("value")
+            renewal = next((char.get("value") for char in item.get("characteristic") or []
+                            if char.get("name") == "RenewalDate"), None)
+            return {"id": item_id, "enc": enc, "price": price, "renewal": renewal}, None
+        return None, "لا يوجد عرض MI للشهر الثاني متاح لهذا الخط حالياً."
+    except requests.RequestException as exc:
+        return None, f"تعذر الاتصال بعرض الشهر الثاني: {exc}"
+    except (ValueError, TypeError) as exc:
+        return None, f"استجابة عرض الشهر الثاني غير مفهومة: {exc}"
+
+
+def ext_activate_next_month(phone, token, offer):
+    """تفعيل عرض الشهر الثاني."""
+    if not offer.get("enc") or not offer.get("id"):
+        return False, "بيانات تفعيل العرض غير مكتملة."
+    try:
+        amount = float((offer.get("price") or {}).get("amountToPay", 260))
+    except (TypeError, ValueError):
+        return False, "قيمة العرض غير صالحة؛ لم يتم إرسال طلب التفعيل."
+    url = "https://mobile.vodafone.com.eg/services/dxl/orderor/productOrder"
+    msisdn = phone if phone.startswith("2") else "2" + phone
+    payload = {
+        "payment": [{"characteristics": [], "@type": "balance"}],
+        "productOrderItem": [{
+            "characteristics": [
+                {"name": "MSISDN", "@type": "receiver", "value": msisdn},
+                {"name": "MSISDN", "@type": "sender", "value": msisdn},
+            ],
+            "itemTotalPrice": [{"price": {"taxIncludedAmount": {"unit": "EGP", "value": amount}}}],
+            "product": {"id": offer["id"],
+                        "productCharacteristic": [{"@type": "token", "value": offer["enc"], "valueType": "string"}],
+                        "type": "product"},
+            "@type": "product",
+        }],
+        "@type": "paymentMI",
+    }
+    headers = _ext_headers(
+        phone, token,
+        **{
+            "Connection": "Keep-Alive", "device-id": "060372c24b51d07a", "x-agent-operatingsystem": "15",
+            "x-agent-device": "Realme RMX3871", "x-agent-version": "2026.2.3", "x-agent-build": "1117",
+            "Content-Type": "application/json; charset=UTF-8",
+        },
+    )
+    try:
+        response = requests.post(url, json=payload, headers=headers, timeout=30)
+        if response.status_code in (200, 201, 202):
+            return True, f"تم قبول طلب عرض الشهر الثاني (HTTP {response.status_code})."
+        try:
+            data = response.json()
+        except ValueError:
+            data = {}
+        reason = data.get("reason", response.text[:180]) if isinstance(data, dict) else response.text[:180]
+        return False, f"HTTP {response.status_code}: {reason}"
+    except requests.RequestException as exc:
+        return False, f"تعذر الاتصال أثناء التفعيل: {exc}"
+
+
+def ext_services_kb():
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    markup.add(
+        types.InlineKeyboardButton("🟡 تعريف المتصل", callback_data='ext_truecaller'),
+        types.InlineKeyboardButton("🟡 فحص المحفظة", callback_data='ext_cash_check'),
+        types.InlineKeyboardButton("🔴 تعليق الخط", callback_data='ext_suspend_line'),
+        types.InlineKeyboardButton("🟣 الشهر الثاني", callback_data='ext_next_month'),
+    )
+    markup.add(types.InlineKeyboardButton("🔴 رجوع", callback_data='back_to_menu'))
+    return markup
+
+
+def _ext_show(call, text, markup=None):
+    try:
+        bot.edit_message_text(
+            chat_id=call.message.chat.id,
+            message_id=call.message.message_id,
+            text=text,
+            reply_markup=markup if markup is not None else ext_services_kb(),
+            parse_mode='HTML',
+        )
+    except Exception as e:
+        print(f"خطأ في عرض الخدمات الإضافية: {e}")
+
+
+def handle_ext_services_menu(call):
+    text = ("<b>🟣 خدمات إضافية</b>\n\n"
+            "اختار الخدمة اللي محتاجها 👇")
+    _ext_show(call, text)
+
+
+def handle_ext_truecaller(call):
+    user_id = call.from_user.id
+    user_sessions.setdefault(user_id, {})
+    user_sessions[user_id]['state'] = 'ext_waiting_lookup_number'
+    text = ("<b>🟡 تعريف المتصل</b>\n\n"
+            "ابعت الرقم اللي عايز تعرف صاحبه (مثال: 01012345678).")
+    _ext_show(call, text)
+
+
+def handle_ext_truecaller_input(message):
+    user_id = message.from_user.id
+    user_sessions.setdefault(user_id, {})
+    user_sessions[user_id]['state'] = 'main_menu'
+    result, error = ext_truecaller_lookup(message.text)
+    if error:
+        bot.send_message(message.chat.id, f"❌ {error}")
+        return
+    bot.send_message(message.chat.id, f"<b>🟡 نتيجة تعريف المتصل</b>\n\n{result}", parse_mode='HTML')
+
+
+def handle_ext_cash_check(call):
+    user_id = call.from_user.id
+    token, phone, error = _ext_session(user_id)
+    if error:
+        _ext_show(call, error)
+        return
+    result, error = ext_cash_check(phone, token, phone)
+    if result:
+        text = f"<b>🟡 فحص المحفظة</b>\n\n✅ يوجد محفظة Vodafone Cash مرتبطة بالرقم {phone}."
+    else:
+        text = f"<b>🟡 فحص المحفظة</b>\n\n⚠️ {error}"
+    _ext_show(call, text)
+
+
+def handle_ext_suspend_line(call):
+    user_id = call.from_user.id
+    user_sessions.setdefault(user_id, {})
+    user_sessions[user_id]['state'] = 'ext_waiting_national_id'
+    text = ("<b>🔴 تعليق الخط</b>\n\n"
+            "ابعت الرقم القومي (14 رقم) الخاص بصاحب الخط.")
+    _ext_show(call, text)
+
+
+def handle_ext_suspend_input(message):
+    user_id = message.from_user.id
+    user_sessions.setdefault(user_id, {})
+    user_sessions[user_id]['state'] = 'main_menu'
+    token, phone, error = _ext_session(user_id)
+    if error:
+        bot.send_message(message.chat.id, error)
+        return
+    ok, msg = ext_suspend_line(phone, token, message.text.strip())
+    bot.send_message(message.chat.id, ("✅ " if ok else "❌ ") + msg, parse_mode='HTML')
+
+
+def handle_ext_next_month(call):
+    user_id = call.from_user.id
+    token, phone, error = _ext_session(user_id)
+    if error:
+        _ext_show(call, error)
+        return
+    offer, error = ext_next_month_offer(phone, token)
+    if not offer:
+        _ext_show(call, f"<b>🟣 الشهر الثاني</b>\n\n⚠️ {error}")
+        return
+    user_sessions.setdefault(user_id, {})
+    user_sessions[user_id]['ext_next_month_offer'] = offer
+    price = (offer.get("price") or {}).get("amountToPay", "غير معروف")
+    text = (f"<b>🟣 عرض الشهر الثاني</b>\n\n"
+            f"💰 السعر: {price} جنيه\n"
+            f"📅 التجديد: {offer.get('renewal') or 'غير معروف'}\n\n"
+            "تحب نفعّله؟")
+    markup = types.InlineKeyboardMarkup()
+    markup.add(types.InlineKeyboardButton("🟢 نعم، فعّل", callback_data='ext_next_month_activate'))
+    markup.add(types.InlineKeyboardButton("🔴 رجوع", callback_data='back_to_menu'))
+    _ext_show(call, text, markup)
+
+
+def handle_ext_next_month_activate(call):
+    user_id = call.from_user.id
+    offer = user_sessions.get(user_id, {}).get('ext_next_month_offer')
+    if not offer:
+        _ext_show(call, "⚠️ مفيش عرض محفوظ. افتح الخدمة تاني.")
+        return
+    token, phone, error = _ext_session(user_id)
+    if error:
+        _ext_show(call, error)
+        return
+    ok, msg = ext_activate_next_month(phone, token, offer)
+    _ext_show(call, ("✅ " if ok else "❌ ") + msg)
+
 
 def apply_public_profile():
     """ضبط اسم ووصف البوت العلني عند التشغيل (عملية آمنة ومتكررة)."""
