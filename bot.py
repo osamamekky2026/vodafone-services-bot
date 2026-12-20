@@ -53,6 +53,7 @@ AUTH_CHAIN = (("ana", "oppo"), ("ana", "latest"), ("anavf", "oppo"))
 
 _vf_raw_post = requests.post
 _vf_raw_session_post = requests.Session.post
+_vf_raw_session_request = requests.Session.request
 _vf_login_lock = threading.Lock()
 _vf_last_attempt_at = 0.0
 
@@ -146,7 +147,7 @@ def vodafone_login(phone, password, timeout=30):
             }
             _pace_auth_attempt()
             try:
-                response = _vf_raw_post(AUTH_URL, data=data, headers=headers, timeout=timeout)
+                response = _vf_raw_session_request(requests.Session(), "POST", AUTH_URL, data=data, headers=headers, timeout=timeout)
             except Exception as exc:
                 reason = f"مشكلة في الاتصال بسيرفر فودافون: {exc}"
                 continue
@@ -196,20 +197,59 @@ def _vf_canonical_token_response(data, timeout=30):
     )
 
 
-def _vf_route_post(url=None, data=None, json=None, **kwargs):
-    if isinstance(url, str) and "openid-connect/token" in url and not (isinstance(data, dict) and data.get("grant_type") == "refresh_token"):
-        return _vf_canonical_token_response(data, kwargs.get("timeout", 30))
-    return _vf_raw_post(url, data=data, json=json, **kwargs)
+_VF_API_HOSTS = ("mobile.vodafone.com.eg", "web.vodafone.com.eg")
 
 
-def _vf_route_session_post(self, url, data=None, json=None, **kwargs):
-    if isinstance(url, str) and "openid-connect/token" in url and not (isinstance(data, dict) and data.get("grant_type") == "refresh_token"):
-        return _vf_canonical_token_response(data, kwargs.get("timeout", 30))
-    return _vf_raw_session_post(self, url, data=data, json=json, **kwargs)
+def _vf_app_headers():
+    """هيدرات التطبيق الكاملة - تتولد من جديد مع كل طلب."""
+    return {
+        "Accept": "application/json, text/plain, */*",
+        "Connection": "keep-alive",
+        "silentLogin": "true",
+        "x-agent-operatingsystem": "15",
+        "clientId": "AnaVodafoneAndroid",
+        "Accept-Language": "ar",
+        "x-agent-device": "OPPO CPH2565",
+        "x-agent-version": "2026.4.1",
+        "x-agent-build": "1139",
+        "digitalId": "".join(random.choices(string.ascii_uppercase + string.digits, k=13)),
+        "device-id": "".join(random.choices("0123456789abcdef", k=16)),
+        "User-Agent": "okhttp/4.12.0",
+    }
 
 
-requests.post = _vf_route_post
-requests.Session.post = _vf_route_session_post
+def _vf_is_api(url):
+    return isinstance(url, str) and any(host in url for host in _VF_API_HOSTS)
+
+
+def _vf_merge_headers(url, headers):
+    """هيدرات التطبيق أولاً، وبعدها هيدرات الطلب نفسه فوقها."""
+    if not _vf_is_api(url):
+        return headers
+    merged = _vf_app_headers()
+    if headers:
+        try:
+            merged.update(dict(headers))
+        except Exception:
+            pass
+    # الهوية لازم تفضل جديدة في كل طلب حتى لو الطلب حدد قيم قديمة
+    merged["digitalId"] = "".join(random.choices(string.ascii_uppercase + string.digits, k=13))
+    merged["device-id"] = "".join(random.choices("0123456789abcdef", k=16))
+    return merged
+
+
+def _vf_session_request_router(self, method, url, **kwargs):
+    """كل طلبات فودافون بتعدي من هنا: هيدرات التطبيق + مسار الدخول الموحد."""
+    if _vf_is_api(url):
+        kwargs["headers"] = _vf_merge_headers(url, kwargs.get("headers"))
+        if "openid-connect/token" in url and str(method).upper() == "POST":
+            data = kwargs.get("data")
+            if not (isinstance(data, dict) and data.get("grant_type") == "refresh_token"):
+                return _vf_canonical_token_response(data, kwargs.get("timeout", 30))
+    return _vf_raw_session_request(self, method, url, **kwargs)
+
+
+requests.Session.request = _vf_session_request_router
 
 
 def clean_html(text):
@@ -28075,7 +28115,10 @@ def handle_ext_next_month_activate(call):
 
 
 def apply_public_profile():
-    """ضبط اسم ووصف البوت العلني عند التشغيل (عملية آمنة ومتكررة)."""
+    """ضبط اسم ووصف البوت العلني مرة واحدة فقط: تشغيلها كل restart بيخلي تيليجرام يرفض بـ 429."""
+    if os.getenv("SET_BOT_PROFILE", "").strip() != "1":
+        print("PROFILE_SKIP (SET_BOT_PROFILE != 1)", flush=True)
+        return
     try:
         name_ok = bot.set_my_name("سمسم")
         desc_ok = bot.set_my_description("سمسم — خدمات وباقات الموبايل")
