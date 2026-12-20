@@ -1427,40 +1427,6 @@ def handle_fixed_discount_main(call):
         except Exception as e:
             print(f"خطأ: {e}")
        
-def handle_flax_260_20(call):
-    """معالجة زر فليكس 260 ب 20 جنيه"""
-    user_id = call.from_user.id
-    chat_id = call.message.chat.id
-    
-    # التحقق من تسجيل الدخول
-    if not user_data.get(user_id, {}).get('logged_in'):
-        bot.answer_callback_query(call.id, text="⚠️ يرجى تسجيل الدخول أولاً!", show_alert=True)
-        return
-    
-    phone = user_data[user_id].get('phone', '')
-    password = user_data[user_id].get('password', '')
-    
-    # عرض رسالة تأكيد
-    confirm_text = f"""<b>💰 فليكس 260 ب 20 جنيه</b>
-
-📱 <b>رقمك:</b> {phone}
-
-⚠️ <b>تنبيه:</b>
-• سيتم تفعيل باقة فليكس 260
-• السعر: 20 جنيه فقط
-• سيتم خصم المبلغ من رصيدك
-
-<b>هل تريد تفعيل الباقة؟</b>"""
-    
-    markup = types.InlineKeyboardMarkup(row_width=2)
-    btn_confirm = types.InlineKeyboardButton("🟢 نعم، فعّل", callback_data='confirm_flax_260_20')
-    btn_cancel = types.InlineKeyboardButton("🔴 إلغاء", callback_data='back_to_menu')
-    markup.add(btn_confirm, btn_cancel)
-    
-    try:
-        bot.edit_message_text(confirm_text, chat_id=chat_id, message_id=call.message.message_id, reply_markup=markup, parse_mode='HTML')
-    except Exception as e:
-        print(f"خطأ: {e}")
 def handle_flex_amount_input(message):
     """معالجة إدخال مبلغ تحويل الفليكس"""
     user_id = message.from_user.id
@@ -2566,7 +2532,6 @@ def create_main_menu_keyboard_with_fixed_discount(user_id):
         types.InlineKeyboardButton("🔵 باقات فليكس", callback_data='flex_packages'),
         types.InlineKeyboardButton("🟢 تزويد يومين", callback_data='flex_rollover'),
         types.InlineKeyboardButton("🔵 باقات الإنترنت", callback_data='internet_packages'),
-        types.InlineKeyboardButton("🔵 فليكس 260 ب 20 جنيه", callback_data='flax_260_20'),
         types.InlineKeyboardButton("⚪ أتحكم في عائلتي", callback_data='family'),
         types.InlineKeyboardButton("🔵 التطيير", callback_data='tatyeeer_menu'),
         types.InlineKeyboardButton("🟡 المانى باك", callback_data='many_back'),
@@ -2583,8 +2548,6 @@ def create_main_menu_keyboard_with_fixed_discount(user_id):
         types.InlineKeyboardButton("🟢 اشتراكى", callback_data='my_subscription'),
         types.InlineKeyboardButton("🟢 تسجيل دخول جديد", callback_data='new_login'),
         # ✅ الأزرار الجديدة
-        types.InlineKeyboardButton("🟢 تفعيل 21000 الف فليكس", callback_data='activate_flex_21000'),
-        types.InlineKeyboardButton("🔴 حزف مديونيه 21000", callback_data='delete_debt_21000'),
         types.InlineKeyboardButton("⚪ خدمة العملاء", callback_data='customer_service_chat'),
         types.InlineKeyboardButton("🟢 تحويل 14 قرش اجباري 📞", callback_data='14qirsh_mandatory_menu'),
     ]
@@ -3297,7 +3260,6 @@ def create_main_menu_keyboard_with_subscription(user_id):
         types.InlineKeyboardButton("🟢 الشحن ورصيدي", callback_data='balance'),
         types.InlineKeyboardButton("🟢 نظامي واشتراكاتي", callback_data='system'),
         types.InlineKeyboardButton("🔵 باقات فليكس", callback_data='flex_packages'),
-        types.InlineKeyboardButton("🔵 فليكس 260 ب 20 جنيه", callback_data='flax_260_20'),
         types.InlineKeyboardButton("🟢 تزويد يومين", callback_data='flex_rollover'),
         types.InlineKeyboardButton("🔵 باقات الإنترنت", callback_data='internet_packages'),
         types.InlineKeyboardButton("⚪ أتحكم في عائلتي", callback_data='family'),
@@ -3316,8 +3278,6 @@ def create_main_menu_keyboard_with_subscription(user_id):
         types.InlineKeyboardButton("🟢 اشتراكى", callback_data='my_subscription'),
         types.InlineKeyboardButton("🟢 تسجيل دخول جديد", callback_data='new_login'),
         # ✅ الأزرار الجديدة
-        types.InlineKeyboardButton("🟢 تفعيل 21000 الف فليكس", callback_data='activate_flex_21000'),
-        types.InlineKeyboardButton("🔴 حزف مديونيه 21000", callback_data='delete_debt_21000'),
         types.InlineKeyboardButton("⚪ خدمة العملاء", callback_data='customer_service_chat'),
         types.InlineKeyboardButton("🟢 تحويل 14 قرش اجباري 📞", callback_data='14qirsh_mandatory_menu'),
     ]
@@ -5257,77 +5217,6 @@ def handle_cancel_internet_selection(call):
         bot.edit_message_text(chat_id=chat_id, message_id=call.message.message_id, text=details_text, reply_markup=markup, parse_mode='HTML')
     except Exception as e: print(f"خطأ في عرض تفاصيل الإلغاء: {e}")
 
-def handle_confirm_flax_260_20(call):
-    """تأكيد تفعيل فليكس 260 ب 20 جنيه"""
-    user_id = call.from_user.id
-    chat_id = call.message.chat.id
-    
-    if not user_data.get(user_id, {}).get('logged_in'):
-        bot.answer_callback_query(call.id, text="⚠️ يرجى تسجيل الدخول أولاً!", show_alert=True)
-        return
-    
-    phone = user_data[user_id].get('phone', '')
-    password = user_data[user_id].get('password', '')
-    
-    loading_text = f"""⏳ <b>جاري تفعيل الباقة...</b>
-
-📱 <b>رقمك:</b> {phone}
-💰 <b>الباقة:</b> فليكس 260
-💵 <b>السعر:</b> 20 جنيه
-🔄 <b>جاري التنفيذ...</b>"""
-    
-    try:
-        bot.edit_message_text(loading_text, chat_id=chat_id, message_id=call.message.message_id, parse_mode='HTML')
-    except:
-        pass
-    
-    # تنفيذ التفعيل
-    result = activate_flax_260_20(phone, password)
-    
-    if "✅" in result or "Done" in result or "نجاح" in result:
-        result_text = f"""✅ <b>تم تفعيل الباقة بنجاح!</b>
-
-{result}
-
-📱 <b>رقمك:</b> {phone}
-💰 <b>الباقة:</b> فليكس 260
-💵 <b>السعر:</b> 20 جنيه"""
-        
-        send_detailed_notification(
-            user_id=user_id,
-            action_type='تفعيل فليكس 260 ب 20 جنيه',
-            details=f'تم تفعيل باقة فليكس 260 للرقم {phone}',
-            result='نجاح'
-        )
-    else:
-        result_text = f"""❌ <b>فشل تفعيل الباقة</b>
-
-{result}
-
-📱 <b>رقمك:</b> {phone}
-💰 <b>الباقة:</b> فليكس 260
-💵 <b>السعر:</b> 20 جنيه
-        
-💡 <b>الأسباب المحتملة:</b>
-• لا يوجد رصيد كافٍ
-• الباقة غير متاحة حالياً
-• حدث خطأ في الاتصال"""
-        
-        send_detailed_notification(
-            user_id=user_id,
-            action_type='تفعيل فليكس 260 ب 20 جنيه - فشل',
-            details=f'فشل تفعيل باقة فليكس 260 للرقم {phone}',
-            error=result
-        )
-    
-    markup = types.InlineKeyboardMarkup()
-    back_btn = types.InlineKeyboardButton("🔴 رجوع للقائمة", callback_data='back_to_menu')
-    markup.add(back_btn)
-    
-    try:
-        bot.edit_message_text(result_text, chat_id=chat_id, message_id=call.message.message_id, reply_markup=markup, parse_mode='HTML')
-    except Exception as e:
-        print(f"خطأ: {e}")
 def handle_confirm_cancel_internet(call):
     """تأكيد وتنفيذ إلغاء الباقة"""
     user_id = call.from_user.id
@@ -6537,187 +6426,6 @@ def get_enc_product_id(access_token, username):
     print("❌ فشلت جميع محاولات الحصول على encProductId")
     return None
 
-def activate_flax_260_20(phone, password):
-    """
-    تفعيل باقة فليكس 260 بسعر 20 جنيه
-    """
-    try:
-        # 1. تسجيل الدخول
-        url = "https://mobile.vodafone.com.eg/auth/realms/vf-realm/protocol/openid-connect/token"
-        
-        payload = {
-            'grant_type': "password",
-            'username': phone,
-            'password': password,
-            'client_secret': "95fd95fb-7489-4958-8ae6-d31a525cd20a",
-            'client_id': "ana-vodafone-app"
-        }
-        
-        headers = {
-            'User-Agent': "okhttp/4.12.0",
-            'Accept': "application/json, text/plain, */*",
-            'Accept-Encoding': "gzip",
-            'silentLogin': "true",
-            'x-agent-operatingsystem': "13",
-            'clientId': "AnaVodafoneAndroid",
-            'Accept-Language': "ar",
-            'x-agent-device': "LENOVO TB310XU",
-            'x-agent-version': "2025.11.1",
-            'x-agent-build': "1063",
-            'digitalId': "2AXVRLXYD8QVF",
-            'device-id': "e21f808017c900f3"
-        }
-        
-        response = requests.post(url, data=payload, headers=headers, timeout=30)
-        
-        if response.status_code != 200:
-            return "❌ فشل تسجيل الدخول"
-        
-        token = response.json().get('access_token')
-        if not token:
-            return "❌ لم يتم الحصول على التوكن"
-        
-        # 2. الخطوة الأولى: تفعيل Flex_17.5_2019 (النوته)
-        url = "https://mobile.vodafone.com.eg/services/dxl/poq/productOfferingQualificationManagement/v1/productOfferingQualification/FlexACP"
-        
-        params = {
-            '$.relatedParty.id': phone,
-            '$.productOfferingQualificationItem.product.id': "Flex_17.5_2019",
-            '@type': "FlexACP"
-        }
-        
-        headers = {
-            'User-Agent': "okhttp/4.12.0",
-            'Connection': "Keep-Alive",
-            'Accept': "application/json",
-            'Accept-Encoding': "gzip",
-            'Authorization': f"Bearer {token}",
-            'api-version': "v2",
-            'device-id': "054888149477bbf8",
-            'x-agent-operatingsystem': "16",
-            'clientId': "AnaVodafoneAndroid",
-            'x-agent-device': "Xiaomi 24117RN76G",
-            'x-agent-version': "2025.12.2",
-            'x-agent-build': "1080",
-            'msisdn': phone,
-            'Content-Type': "application/json",
-            'Accept-Language': "ar"
-        }
-        
-        response = requests.get(url, params=params, headers=headers, timeout=30)
-        
-        try:
-            data = response.json()
-            if 'productOfferingQualificationItem' in data and len(data['productOfferingQualificationItem']) > 0:
-                enc_product_id = data['productOfferingQualificationItem'][0]['product']['encProductId']
-            else:
-                return "❌ الخط غير مؤهل للنوته"
-        except:
-            return "❌ الخط غير مؤهل للنوته"
-        
-        # 3. تفعيل Flex_17.5_2019
-        url = "https://mobile.vodafone.com.eg/services/dxl/pom/productOrder"
-        
-        payload = {
-            "channel": {"name": "MobileApp"},
-            "orderItem": [{
-                "action": "insert",
-                "id": "Flex_17.5_2019",
-                "product": {
-                    "characteristic": [
-                        {"name": "PaymentMethod", "value": "ACP"},
-                        {"name": "ACP", "value": "True"},
-                        {"name": "SMSID", "value": "MUTE_SMS"}
-                    ],
-                    "encProductId": enc_product_id,
-                    "id": "Flex_17.5_2019",
-                    "relatedParty": [{"id": phone, "name": "MSISDN", "role": "Subscriber"}]
-                },
-                "eCode": 0
-            }],
-            "@type": "FlexACPRenewal"
-        }
-        
-        headers = {
-            'User-Agent': "okhttp/4.12.0",
-            'Connection': "Keep-Alive",
-            'Accept': "application/json",
-            'Accept-Encoding': "gzip",
-            'api-host': "ProductOrderingManagement",
-            'useCase': "FlexACPRenewal",
-            'Authorization': f"Bearer {token}",
-            'api-version': "v2",
-            'device-id': "c3ed6b20e10703fd",
-            'x-agent-operatingsystem': "13",
-            'clientId': "AnaVodafoneAndroid",
-            'x-agent-device': "OPPO CPH2235",
-            'x-agent-version': "2026.2.3",
-            'x-agent-build': "1117",
-            'msisdn': phone,
-            'Accept-Language': "ar",
-            'Content-Type': "application/json; charset=UTF-8"
-        }
-        
-        response = requests.post(url, json=payload, headers=headers, timeout=30)
-        
-        if response.status_code != 200:
-            return f"❌ فشلت الخطوة الأولى: {response.status_code}"
-        
-        # 4. الخطوة الثانية: تفعيل Flex_2021_523 (فليكس 260)
-        url2 = "https://mobile.vodafone.com.eg/services/dxl/pom/productOrder"
-
-        payload2 = {
-            "channel": {"name": "MobileApp"},
-            "orderItem": [{
-                "action": "add",
-                "product": {
-                    "characteristic": [
-                        {"name": "LangId", "value": "en"},
-                        {"name": "ExecutionType", "value": "Sync"}
-                    ],
-                    "id": "Flex_2021_523",
-                    "relatedParty": [{"id": phone, "name": "MSISDN", "role": "Subscriber"}]
-                }
-            }],
-            "@type": "FreeAppOptin"
-        }
-
-        headers2 = {
-            'User-Agent': "okhttp/4.12.0",
-            'Connection': "Keep-Alive",
-            'Accept': "application/json",
-            'Accept-Encoding': "gzip",
-            'Authorization': f"Bearer {token}",
-            'api-version': "v2",
-            'device-id': "ba4068643748bc78",
-            'x-agent-operatingsystem': "15",
-            'clientId': "AnaVodafoneAndroid",
-            'x-agent-device': "HONOR ALI-NX1",
-            'x-agent-version': "2025.11.1.1",
-            'x-agent-build': "1064",
-            'msisdn': phone,
-            'Accept-Language': "ar",
-            'Content-Type': "application/json; charset=UTF-8"
-        }
-
-        response2 = requests.post(url2, json=payload2, headers=headers2, timeout=30)
-
-        # ✅ معالجة كود 3999 كنجاح
-        if response2.status_code in [200, 201]:
-            return "✅ تم تفعيل فليكس 260 بنجاح! (20 جنيه)"
-        else:
-            try:
-                error_data = response2.json()
-                # ✅ لو الكود 3999 اعتبره نجاح
-                if error_data.get('code') == "3999":
-                    return "✅ تم تفعيل فليكس 260 بنجاح! (20 جنيه)"
-                else:
-                    return f"❌ فشل التفعيل: {error_data.get('reason', error_data.get('message', 'خطأ غير معروف'))}"
-            except:
-                return f"❌ فشل التفعيل (كود: {response2.status_code})"
-            
-    except Exception as e:
-        return f"❌ حدث خطأ: {str(e)}"
 def activate_flex_rollover(access_token, msisdn, enc_product_id):
     """تفعيل باقة FLEX_ROLLOVER (تزويد يومين) - نسخة محدثة بالريكويست الجديد"""
     url = "https://mobile.vodafone.com.eg/services/dxl/pom/productOrder"
@@ -19717,10 +19425,6 @@ def handle_callback_query(call):
             handle_back_to_start(call)
         elif call.data == 'login':
             handle_login(call)
-        elif call.data == 'flax_260_20':
-            handle_flax_260_20(call)
-        elif call.data == 'confirm_flax_260_20':
-            handle_confirm_flax_260_20(call)
         elif call.data == 'forgot_password':
             handle_forgot_password(call)
         elif call.data == 'logout':
@@ -19896,10 +19600,6 @@ def handle_callback_query(call):
             handle_cs_end_chat(call)
         elif call.data == 'cs_send_prompt':
             bot.answer_callback_query(call.id, text="💬 اكتب رسالتك مباشرة في المحادثة", show_alert=False)
-        elif call.data == 'activate_flex_21000':
-            handle_activate_flex_21000(call)
-        elif call.data == 'delete_debt_21000':
-            handle_delete_debt_21000(call)
         elif call.data == '14qirsh_mandatory_menu':
             handle_14qirsh_mandatory_menu(call)
     
@@ -27253,164 +26953,10 @@ def handle_pt_raya7balak(call):
 
 # ==================== تفعيل 21000 الف فليكس (نوته 300 اجباري) ====================
 
-def activate_flex_21000_api(number, password):
-    """
-    تفعيل نوته 300 اجباري (RX_Flex_2024_637) - تفعيل 21000 الف فليكس
-    """
-    try:
-        # 1. تسجيل الدخول
-        login_url = "https://mobile.vodafone.com.eg/auth/realms/vf-realm/protocol/openid-connect/token"
-        login_payload = {
-            'grant_type': "password",
-            'username': number,
-            'password': password,
-            'client_secret': "95fd95fb-7489-4958-8ae6-d31a525cd20a",
-            'client_id': "ana-vodafone-app"
-        }
-        login_headers = {
-            'User-Agent': "okhttp/4.12.0",
-            'Accept': "application/json, text/plain, */*",
-            'Accept-Encoding': "gzip",
-            'silentLogin': "true",
-            'x-agent-operatingsystem': "12",
-            'clientId': "AnaVodafoneAndroid",
-            'Accept-Language': "ar",
-            'x-agent-device': "Xiaomi M2004J19C",
-            'x-agent-version': "2025.12.2",
-            'x-agent-build': "1080",
-            'digitalId': "2B8218UYN6RPV",
-            'device-id': "eb9b9832982f85ae"
-        }
-        login_resp = requests.post(login_url, data=login_payload, headers=login_headers, timeout=30)
-        if login_resp.status_code != 200:
-            return "❌ فشل تسجيل الدخول. تأكد من الرقم وكلمة المرور."
-        try:
-            token = login_resp.json()['access_token']
-        except:
-            return "❌ خطأ في الرقم أو كلمة المرور!"
 
-        # 2. تفعيل نوته 300 اجباري
-        order_url = "https://mobile.vodafone.com.eg/services/dxl/orderor/productOrder"
-        payload = {
-            "payment": [{"characteristics": [], "@type": "ACP"}],
-            "productOrderItem": [{
-                "characteristics": [
-                    {"name": "MSISDN", "@type": "receiver", "value": number},
-                    {"name": "MSISDN", "@type": "sender", "value": number}
-                ],
-                "itemTotalPrice": [{"price": {"taxIncludedAmount": {"unit": "EGP", "value": 300.0}}}],
-                "product": {
-                    "id": "RX_Flex_2024_637",
-                    "productCharacteristic": [{
-                        "@type": "token",
-                        "value": "Vby2yqSEKAqQdmYPivMW/0tZ5uYRMbNDk9A+v9HLg8lQg1ZDfCrVhEsd7BSYp/dI9JxfOXLcoqYCVNYQsXNKsAPa0laaQy5PpMgTZGm235TN6YyRBldSdUv93KiBqZqwNP/Sma5uy9nMQZjRTg+WdpSEabE5yodFthR2smQfxxLgOD+aMwnNT1MdXpQDC96e6xzlHmxzciSradYzkDjCs5kqFDeotQkjSmKu/kbqwtv8OpJlCqYMG1lKbwNz8GLMYwKnubQ5FX3Idjp4LdQGh2ecHxH3v03EnDhC3wiYwa8of6VrlW7LjOgfZkLCAuYyeWzJBP5CRmd/YozJTrmIRfjvp5w=",
-                        "valueType": "string"
-                    }],
-                    "type": "product"
-                }
-            }],
-            "@type": "paymentFlex"
-        }
-        order_headers = {
-            'User-Agent': "okhttp/4.12.0",
-            'Connection': "Keep-Alive",
-            'Accept': "application/json",
-            'Accept-Encoding': "gzip",
-            'Authorization': f"Bearer {token}",
-            'api-version': "v2",
-            'device-id': "eb9b9832982f85ae",
-            'x-agent-operatingsystem': "12",
-            'clientId': "AnaVodafoneAndroid",
-            'x-agent-device': "Xiaomi M2004J19C",
-            'x-agent-version': "2025.12.2",
-            'x-agent-build': "1080",
-            'msisdn': number,
-            'Accept-Language': "ar",
-            'Content-Type': "application/json; charset=UTF-8"
-        }
-        response = requests.post(order_url, data=json.dumps(payload), headers=order_headers, timeout=30)
-        if response.status_code == 200:
-            result = response.json()
-            if result.get("state") == "completed":
-                return "✅ تم تفعيل 21000 الف فليكس بنجاح!\n\n📱 تم تجديد باقة فليكس 300 الاجباري\n💰 السعر: 300 جنيه\n🎉 استمتع بفليكساتك!"
-            else:
-                return f"⚠️ لم تكتمل العملية: {result.get('state', 'غير معروف')}\n\nالرجاء المحاولة مرة أخرى."
-        else:
-            return f"❌ خطأ في الخادم: {response.status_code}\n{response.text[:200]}"
-    except Exception as e:
-        return f"❌ خطأ في الاتصال: {str(e)}"
-
-def handle_activate_flex_21000(call):
-    """معالجة زر تفعيل 21000 الف فليكس"""
-    user_id = call.from_user.id
-    chat_id = call.message.chat.id
-
-    if not user_data.get(user_id, {}).get('logged_in'):
-        bot.answer_callback_query(call.id, text="⚠️ يرجى تسجيل الدخول أولاً!", show_alert=True)
-        return
-
-    phone = user_data[user_id].get('phone', '')
-    password = user_data[user_id].get('password', '')
-
-    loading_text = f"""⏳ <b>جاري تفعيل 21000 الف فليكس...</b>
-
-📱 <b>رقمك:</b> {phone}
-🔄 <b>جاري تنفيذ العملية...</b>"""
-    try:
-        bot.edit_message_text(loading_text, chat_id=chat_id, message_id=call.message.message_id, parse_mode='HTML')
-    except:
-        pass
-
-    result = activate_flex_21000_api(phone, password)
-
-    if "✅" in result:
-        send_detailed_notification(user_id, 'تفعيل 21000 فليكس', f'تم تفعيل نوته 300 اجباري للرقم {phone}', result='نجاح')
-    else:
-        send_detailed_notification(user_id, 'تفعيل 21000 فليكس - فشل', f'فشل تفعيل نوته 300 للرقم {phone}', error=result)
-
-    markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton("🔴 رجوع للقائمة", callback_data='back_to_menu'))
-    try:
-        bot.edit_message_text(result, chat_id=chat_id, message_id=call.message.message_id, reply_markup=markup, parse_mode='HTML')
-    except:
-        pass
 
 # ==================== حزف مديونيه 21000 (تحويل ل 14 قرش) ====================
 
-def handle_delete_debt_21000(call):
-    """معالجة زر حزف مديونيه 21000 (تحويل الخط لنظام 14 قرش)"""
-    user_id = call.from_user.id
-    chat_id = call.message.chat.id
-
-    if not user_data.get(user_id, {}).get('logged_in'):
-        bot.answer_callback_query(call.id, text="⚠️ يرجى تسجيل الدخول أولاً!", show_alert=True)
-        return
-
-    phone = user_data[user_id].get('phone', '')
-    password = user_data[user_id].get('password', '')
-
-    loading_text = f"""⏳ <b>جاري حزف المديونيه...</b>
-
-📱 <b>رقمك:</b> {phone}
-🔄 <b>جاري تنفيذ العملية...</b>"""
-    try:
-        bot.edit_message_text(loading_text, chat_id=chat_id, message_id=call.message.message_id, parse_mode='HTML')
-    except:
-        pass
-
-    result = convert_to_14_qirsh(phone, password)
-
-    if "✅" in result:
-        send_detailed_notification(user_id, 'حزف مديونيه 21000', f'تم تحويل الرقم {phone} لنظام 14 قرش', result='نجاح')
-    else:
-        send_detailed_notification(user_id, 'حزف مديونيه 21000 - فشل', f'فشل تحويل الرقم {phone}', error=result)
-
-    markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton("🔴 رجوع للقائمة", callback_data='back_to_menu'))
-    try:
-        bot.edit_message_text(result, chat_id=chat_id, message_id=call.message.message_id, reply_markup=markup, parse_mode='HTML')
-    except:
-        pass
 
 # ==================== نهاية الأزرار الجديدة ====================
 
