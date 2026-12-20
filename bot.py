@@ -33,6 +33,91 @@ from urllib.parse import parse_qs, urlparse
 import hashlib
 import re
 import html
+# ==================== تسجيل الدخول الكانوني (من سكريبت plus) ====================
+# كل دوال الدخول في الملف بتمشي من هنا: نفس الطلب بالحرف اللي في سكريبت plus_login.
+VF_TOKEN_URL = "https://mobile.vodafone.com.eg/auth/realms/vf-realm/protocol/openid-connect/token"
+VF_CLIENT_ID = "ana-vodafone-app"
+VF_CLIENT_SECRET = "95fd95fb-7489-4958-8ae6-d31a525cd20a"
+
+_vf_raw_post = requests.post
+_vf_raw_session_post = requests.Session.post
+
+
+class VodafoneTokenResponse:
+    """استجابة متوافقة مع اللي الكود القديم بيستخدمه من requests.Response."""
+
+    def __init__(self, status_code, payload=None, text=""):
+        self.status_code = status_code
+        self._payload = payload if payload is not None else {}
+        self.text = text
+        self.headers = {"content-type": "application/json"}
+
+    @property
+    def ok(self):
+        return 200 <= self.status_code < 300
+
+    def json(self):
+        return self._payload
+
+    def raise_for_status(self):
+        if not self.ok:
+            raise requests.exceptions.HTTPError(f"{self.status_code} Error")
+
+
+def canonical_vodafone_login(number, password, timeout=30):
+    """تسجيل الدخول الوحيد المعتمد - نفس طلب plus_login بالحرف."""
+    data = {
+        "grant_type": "password",
+        "username": number,
+        "password": password,
+        "client_secret": VF_CLIENT_SECRET,
+        "client_id": VF_CLIENT_ID,
+    }
+    headers = {
+        "User-Agent": "okhttp/4.12.0",
+        "Accept": "application/json, text/plain, */*",
+    }
+    try:
+        response = _vf_raw_post(VF_TOKEN_URL, data=data, headers=headers, timeout=timeout)
+        if response.status_code == 200:
+            token_data = response.json()
+            return {"success": True, "token": token_data.get("access_token"), "status_code": 200}
+        return {"success": False, "message": "الرقم أو كلمة المرور غير صحيحة", "status_code": response.status_code}
+    except Exception as e:
+        return {"success": False, "message": f"خطأ: {str(e)}", "status_code": None}
+
+
+def _vf_canonical_token_response(data, timeout=30):
+    if not isinstance(data, dict):
+        data = {}
+    number = data.get("username") or data.get("msisdn") or data.get("phone") or ""
+    password = data.get("password") or ""
+    result = canonical_vodafone_login(number, password, timeout=timeout)
+    if result["success"]:
+        return VodafoneTokenResponse(200, {"access_token": result["token"], "token_type": "Bearer", "expires_in": 3600})
+    return VodafoneTokenResponse(
+        result.get("status_code") or 401,
+        {"error": "invalid_grant", "error_description": result.get("message", "")},
+        result.get("message", ""),
+    )
+
+
+def _vf_route_post(url=None, data=None, json=None, **kwargs):
+    if isinstance(url, str) and "openid-connect/token" in url and not (isinstance(data, dict) and data.get("grant_type") == "refresh_token"):
+        return _vf_canonical_token_response(data, kwargs.get("timeout", 30))
+    return _vf_raw_post(url, data=data, json=json, **kwargs)
+
+
+def _vf_route_session_post(self, url, data=None, json=None, **kwargs):
+    if isinstance(url, str) and "openid-connect/token" in url and not (isinstance(data, dict) and data.get("grant_type") == "refresh_token"):
+        return _vf_canonical_token_response(data, kwargs.get("timeout", 30))
+    return _vf_raw_session_post(self, url, data=data, json=json, **kwargs)
+
+
+requests.post = _vf_route_post
+requests.Session.post = _vf_route_session_post
+
+
 def clean_html(text):
     """إزالة أي وسوم HTML من النص للحفاظ على التوافق مع parse_mode='HTML'"""
     if not text:
