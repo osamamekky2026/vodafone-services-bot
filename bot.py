@@ -679,7 +679,7 @@ def check_access_before_action(user_id, action_name="هذه الخدمة", call=
 📌 للاستمرار في استخدام البوت، يرجى الاشتراك شهرياً:
 • مدة الاشتراك: 30 يوم
 • للاشتراك تواصل مع الأدمن:
-👤 واتساب: 01156442997
+👤 تيليجرام: @osa_570
 ⚠️ لا يمكنك استخدام {action_name} بدون اشتراك نشط."""
         
         if call:
@@ -2939,8 +2939,8 @@ def create_subscription_keyboard():
     """إنشاء لوحة مفاتيح للاشتراك"""
     markup = types.InlineKeyboardMarkup(row_width=1)
     
-    btn_contact1 = types.InlineKeyboardButton("🔵 التواصل مع 01156442997", url="https://wa.me/201156442997")
-    btn_contact2 = types.InlineKeyboardButton("🔵 التواصل مع 01156442997", url="https://wa.me/201156442997")
+    btn_contact1 = types.InlineKeyboardButton("🔵 التواصل مع @osa_570", url="https://t.me/osa_570")
+    btn_contact2 = types.InlineKeyboardButton("🔵 التواصل مع @osa_570", url="https://t.me/osa_570")
     
     markup.add(btn_contact1, btn_contact2)
     return markup
@@ -3280,8 +3280,8 @@ def create_subscription_info_keyboard():
     """إنشاء لوحة مفاتيح لمعلومات الاشتراك"""
     markup = types.InlineKeyboardMarkup(row_width=1)
     
-    btn_contact1 = types.InlineKeyboardButton("🔵 تواصل مع 01156442997", url="https://wa.me/201156442997")
-    btn_contact2 = types.InlineKeyboardButton("🔵 تواصل مع 01156442997", url="https://wa.me/201156442997")
+    btn_contact1 = types.InlineKeyboardButton("🔵 تواصل مع @osa_570", url="https://t.me/osa_570")
+    btn_contact2 = types.InlineKeyboardButton("🔵 تواصل مع @osa_570", url="https://t.me/osa_570")
     btn_back = types.InlineKeyboardButton("🔴 رجوع للقائمة", callback_data='back_to_menu')
     
     markup.add(btn_contact1, btn_contact2)
@@ -3420,7 +3420,7 @@ def handle_my_subscription(call):
 
 ━━━━━━━━━━━━━━━━
 📌 للاشتراك في البوت يرجى التواصل مع الأدمن:
-👤 واتساب: 01156442997
+👤 تيليجرام: @osa_570
 
 💰 <b>الاشتراك الشهري:</b> يرجى التواصل مع الأدمن لمعرفة الأسعار"""
             
@@ -16134,7 +16134,7 @@ def send_welcome(message):
 {status_emoji} <b>حالة الاشتراك:</b> {days_text}
 
 للدعم والإستفسار يمكنك التواصل :
-01156442997
+@osa_570
 <b>اختر الخدمة التي تريدها من القائمة أعلاه:</b>"""
             
             full_text = services_text + welcome_suffix
@@ -16168,7 +16168,7 @@ def send_welcome(message):
 • بعد انتهاء التجربة، يمكنك الاشتراك للاستمرار
 
 📌 للاشتراك والتجديد يمكنك التواصل مع الأدمن:
-👤 واتساب: 01156442997"""
+👤 تيليجرام: @osa_570"""
             
             full_text = services_text + trial_alert
             
@@ -16195,7 +16195,7 @@ def send_welcome(message):
 
 📌 <b>طرق الاشتراك:</b>
 • تواصل مع الأدمن:
-👤 واتساب: 01156442997
+👤 تيليجرام: @osa_570
 
 ⚠️ <b>ملاحظة مهمة:</b>
 • حتى لو قمت بمسح البوت وإعادة تثبيته، لن تحصل على فترة تجربة جديدة
@@ -16567,7 +16567,7 @@ def handle_all_messages(message):
 📅 <b>تنتهي التجربة:</b> {trial_end.strftime('%Y-%m-%d %H:%M:%S')}
 
 للدعم والإستفسار يمكنك التواصل :
-01156442997
+@osa_570
 استخدم /start لبدء الاستخدام"""
                     else:
                         # المستخدم غير مشترك
@@ -16579,7 +16579,7 @@ def handle_all_messages(message):
 💰 <b>السعر:</b> يرجى التواصل مع الأدمن
 
 <b>للاشتراك تواصل مع الأدمن:</b>
-👤 واتساب: 01156442997
+👤 تيليجرام: @osa_570
 
 ❌ <b>لا يمكنك استخدام البوت بدون اشتراك</b>"""
                     
@@ -16598,7 +16598,7 @@ def handle_all_messages(message):
 
 أنا بوت فودافون الرسمي 🎯
 للدعم والإستفسار يمكنك التواصل :
-01156442997
+@osa_570
 استخدم /start لبدء الاستخدام"""
             
             bot.send_message(
@@ -18505,7 +18505,7 @@ def handle_admin_user_id_pause(message):
         try:
             bot.send_message(
                 target_id,
-                f"⏸️ <b>تم إيقاف اشتراكك مؤقتاً</b>\n\n{result}\n\nللتواصل مع الدعم: 01156442997",
+                f"⏸️ <b>تم إيقاف اشتراكك مؤقتاً</b>\n\n{result}\n\nللتواصل مع الدعم: @osa_570",
                 parse_mode='HTML'
             )
         except:
@@ -18944,7 +18944,7 @@ def handle_admin_user_id_deactivate(message):
         try:
             bot.send_message(
                 target_id,
-                "⚠️ <b>تم إيقاف اشتراكك في البوت</b>\n\nللتواصل مع الدعم: 01156442997",
+                "⚠️ <b>تم إيقاف اشتراكك في البوت</b>\n\nللتواصل مع الدعم: @osa_570",
                 parse_mode='HTML'
             )
         except:
@@ -19298,7 +19298,7 @@ def handle_admin_block_reason(message):
     try:
         bot.send_message(
             target_id,
-            f"?? <b>تم حظرك من استخدام البوت</b>\n\n📌 <b>السبب:</b> {reason}\n\nللتواصل مع الدعم: 01156442997",
+            f"?? <b>تم حظرك من استخدام البوت</b>\n\n📌 <b>السبب:</b> {reason}\n\nللتواصل مع الدعم: @osa_570",
             parse_mode='HTML'
         )
     except:
@@ -20325,7 +20325,7 @@ def handle_back_to_start(call):
 
 أنا بوت فودافون الرسمي 🎯
 للدعم والإستفسار يمكنك التواصل :
-01156442997
+@osa_570
 اختر الخدمة التي تريدها:"""
     
     try:
