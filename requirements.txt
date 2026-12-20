@@ -1,3 +1,7 @@
-python-telegram-bot==22.8
+pyTelegramBotAPI==4.37.0
 requests==2.34.2
-python-dotenv==1.2.4
+beautifulsoup4==4.15.0
+PyJWT==2.15.1
+schedule==1.2.2
+pycryptodome==4.8.0
+websocket-client==1.9.2
