@@ -1,0 +1,25 @@
+# GitHub disables scheduled workflows in a public repo after 60 days with no
+# repository activity. This weekly no-op commit keeps the keepalive schedule alive.
+name: keepalive-activity
+
+on:
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write timestamp
+        run: |
+          date -u > .keepalive
+          git config user.name "keepalive-bot"
+          git config user.email "keepalive-bot@users.noreply.github.com"
+          git add .keepalive
+          git commit -m "keepalive stamp $(date -u +%F)" || exit 0
+          git push
