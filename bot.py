@@ -13594,27 +13594,46 @@ def handle_confirm_flex_old_plan(call):
         
       
 def extract_service_class_from_token(token):
-    """استخراج اسم النظام من التوكن مباشرة"""
-    try:
-        # فك تشفير التوكن
-        decoded = jwt.decode(token.replace('Bearer ', ''), options={"verify_signature": False})
-        
-        # محاولة استخراج اسم النظام من مسارات مختلفة
-        service_class = decoded.get('userInfo', {}).get('serviceClassName', '')
-        if service_class:
-            return service_class
-            
-        # محاولة بديلة
-        service_class = decoded.get('serviceClassName', '')
-        if service_class:
-            return service_class
-            
+    """استخراج اسم النظام من بيانات JWT دون التحقق من التوقيع (للعرض فقط)."""
+    if not token:
         return "غير محدد"
-    except Exception as e:
-        print(f"⚠️ خطأ في استخراج اسم النظام من التوكن: {e}")
-        return "غير محدد"        
-        
 
+    clean_token = str(token).strip()
+    if clean_token.lower().startswith("bearer "):
+        clean_token = clean_token[7:].strip()
+
+    decoded = None
+    try:
+        decoded = jwt.decode(
+            clean_token,
+            options={"verify_signature": False, "verify_aud": False, "verify_exp": False},
+        )
+    except Exception:
+        try:
+            import base64
+            parts = clean_token.split(".")
+            if len(parts) != 3:
+                return "غير محدد"
+            payload = parts[1] + "=" * (-len(parts[1]) % 4)
+            decoded = json.loads(base64.urlsafe_b64decode(payload.encode("ascii")).decode("utf-8"))
+        except Exception as exc:
+            logger.warning("Could not decode service class from token: %s", exc)
+            return "غير محدد"
+
+    if not isinstance(decoded, dict):
+        return "غير محدد"
+
+    user_info = decoded.get("userInfo") or {}
+    if isinstance(user_info, dict):
+        service_class = user_info.get("serviceClassName")
+        if service_class:
+            return str(service_class).strip()
+
+    service_class = decoded.get("serviceClassName")
+    if service_class:
+        return str(service_class).strip()
+
+    return "غير محدد"
 def get_user_first_name_from_api(phone, password):
     """جلب الاسم الأول للمستخدم من API فودافون"""
     try:
